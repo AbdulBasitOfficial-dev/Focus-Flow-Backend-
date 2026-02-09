@@ -49,6 +49,28 @@ export class MilestonesController {
     return this.milestonesService.findByTask(userId, taskId);
   }
 
+  @Post('task/:taskId/generate-defaults')
+  @HttpCode(HttpStatus.CREATED)
+  async generateDefaultMilestones(
+    @CurrentUser('userId') userId: string,
+    @Param('taskId') taskId: string,
+  ) {
+    // Get task details for generating milestones
+    const task = await this.milestonesService.getTaskForMilestones(
+      userId,
+      taskId,
+    );
+    const milestones = await this.milestonesService.createDefaultMilestones(
+      userId,
+      taskId,
+      task.title,
+    );
+    return {
+      message: `Generated ${milestones.length} default milestones for task`,
+      milestones,
+    };
+  }
+
   @Get(':id')
   findOne(
     @Param('id') milestoneId: string,

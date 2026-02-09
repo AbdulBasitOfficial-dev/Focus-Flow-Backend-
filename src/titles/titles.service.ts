@@ -174,23 +174,78 @@ export class TitlesService {
   /**
    * Get comprehensive title info for dashboard
    */
-  async getUserTitleInfo(
-    userId: string,
-    currentPoints: number,
-  ): Promise<UserTitleInfo> {
-    const currentTitle = await this.getCurrentTitle(userId);
-    const allTitles = await this.getUserTitles(userId);
+  async getUserTitleInfo(userId: string, currentPoints: number): Promise<any> {
+    const currentUserTitle = await this.getCurrentTitle(userId);
+    const allUserTitles = await this.getUserTitles(userId);
     const nextTitle = await this.getNextTitle(currentPoints);
+
+    // Get all system titles for the ladder
+    const allSystemTitles = await this.titleModel
+      .find()
+      .sort({ minPoints: 1 })
+      .exec();
+
+    // Get titles that come after current points (for the next steps ladder)
+    const nextTitles = await this.titleModel
+      .find({ minPoints: { $gt: currentPoints } })
+      .sort({ minPoints: 1 })
+      .limit(5)
+      .exec();
 
     const pointsToNextTitle = nextTitle
       ? nextTitle.minPoints - currentPoints
       : 0;
 
+    // Transform currentTitle to include minPoints from the populated titleId
+    let flattenedCurrentTitle: any = null;
+    if (currentUserTitle) {
+      const doc = currentUserTitle as any;
+      const populatedTitle = doc.titleId as any;
+      flattenedCurrentTitle = {
+        _id: doc._id,
+        userId: doc.userId,
+        titleId: populatedTitle?._id || doc.titleId,
+        titleName: doc.titleName,
+        icon: doc.icon || populatedTitle?.icon || '🏆',
+        minPoints: populatedTitle?.minPoints || 0,
+        description: populatedTitle?.description || '',
+        pointsAtAward: doc.pointsAtAward,
+        awardedAt: doc.awardedAt,
+        isActive: doc.isActive,
+      };
+    }
+
+    // Transform nextTitles for the ladder
+    const formattedNextTitles = nextTitles.map((title: any) => ({
+      _id: title._id,
+      titleName: title.name,
+      icon: title.icon || '🏆',
+      minPoints: title.minPoints,
+      description: title.description || '',
+    }));
+
     return {
-      currentTitle,
-      allTitles,
-      nextTitle,
+      currentTitle: flattenedCurrentTitle,
+      allTitles: allUserTitles,
+      allSystemTitles: allSystemTitles.map((t: any) => ({
+        _id: t._id,
+        titleName: t.name,
+        icon: t.icon || '🏆',
+        minPoints: t.minPoints,
+        description: t.description || '',
+      })),
+      nextTitle: nextTitle
+        ? {
+            _id: (nextTitle as any)._id,
+            titleName: nextTitle.name,
+            icon: nextTitle.icon || '🏆',
+            minPoints: nextTitle.minPoints,
+            description: nextTitle.description || '',
+          }
+        : null,
+      nextTitles: formattedNextTitles,
       pointsToNextTitle,
+      points: currentPoints,
     };
   }
 

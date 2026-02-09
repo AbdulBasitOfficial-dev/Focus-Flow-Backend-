@@ -215,8 +215,17 @@ export class StreaksService {
   /**
    * Get streak for a specific task
    */
-  async getStreakByTask(userId: string, taskId: string): Promise<Streak> {
-    return this.getOrCreateStreak(userId, taskId);
+  async getStreakByTask(
+    userId: string,
+    taskId: string,
+  ): Promise<StreakDocument> {
+    const streak = await this.getOrCreateStreak(userId, taskId);
+    // Populate the taskId field to get task details
+    const populatedStreak = await this.streakModel
+      .findById(streak._id)
+      .populate('taskId')
+      .exec();
+    return populatedStreak!;
   }
 
   /**

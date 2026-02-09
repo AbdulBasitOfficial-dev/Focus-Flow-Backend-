@@ -4,6 +4,7 @@ import { MilestonesController } from './milestones.controller';
 import { MilestonesService } from './milestones.service';
 import { Milestone, MilestoneSchema } from './schemas/milestone.schema';
 import { TasksModule } from '../tasks/tasks.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
   imports: [
@@ -11,6 +12,7 @@ import { TasksModule } from '../tasks/tasks.module';
       { name: Milestone.name, schema: MilestoneSchema },
     ]),
     TasksModule,
+    NotificationsModule,
   ],
   controllers: [MilestonesController],
   providers: [MilestonesService],

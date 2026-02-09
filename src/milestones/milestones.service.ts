@@ -13,6 +13,7 @@ import {
 } from './schemas/milestone.schema';
 import { CreateMilestoneDto, UpdateMilestoneDto } from './dto';
 import { TasksService } from '../tasks/tasks.service';
+import { NotificationsService } from '../notifications/notifications.service';
 
 export interface MilestoneCheckResult {
   achieved: boolean;
@@ -36,6 +37,7 @@ export class MilestonesService {
     @InjectModel(Milestone.name)
     private milestoneModel: Model<MilestoneDocument>,
     private tasksService: TasksService,
+    private notificationsService: NotificationsService,
   ) {}
 
   /**
@@ -73,6 +75,7 @@ export class MilestonesService {
           { achieved: true, achievedAt },
           { new: true },
         )
+        .populate('taskId')
         .exec();
 
       if (updated) {
@@ -88,6 +91,21 @@ export class MilestonesService {
         this.logger.log(
           `Milestone achieved: "${updated.rewardText}" for user ${userId}, task ${taskId}`,
         );
+
+        // Send notification for the achieved milestone
+        try {
+          const taskTitle = (updated.taskId as any)?.title || 'your task';
+          await this.notificationsService.notifyMilestoneUnlocked(
+            userId,
+            updated.rewardText,
+            taskTitle,
+            updated.targetPoints,
+          );
+        } catch (notifyError) {
+          this.logger.warn(
+            `Failed to send milestone notification: ${notifyError.message}`,
+          );
+        }
       }
     }
 
@@ -207,6 +225,17 @@ export class MilestonesService {
       pointsToNext,
       progressPercent: Math.round(progressPercent * 100) / 100,
     };
+  }
+
+  /**
+   * Get task details for milestone generation
+   */
+  async getTaskForMilestones(
+    userId: string,
+    taskId: string,
+  ): Promise<{ title: string }> {
+    const task = await this.tasksService.findOne(taskId, userId);
+    return { title: task.title };
   }
 
   // ============ CRUD Operations ============
